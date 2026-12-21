@@ -1,0 +1,87 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-ink-950: #07070c;
+  --color-ink-900: #0d0d16;
+  --color-ink-800: #151521;
+  --color-ink-700: #1f1f2e;
+  --color-ink-600: #2c2c3f;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-ink-950);
+  color: #ececf3;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Soft glowing backdrop used on the home page and room */
+.bg-aurora {
+  background:
+    radial-gradient(60rem 40rem at 10% -10%, rgb(139 92 246 / 0.18), transparent 60%),
+    radial-gradient(50rem 35rem at 100% 0%, rgb(236 72 153 / 0.12), transparent 60%),
+    radial-gradient(40rem 30rem at 50% 120%, rgb(59 130 246 / 0.1), transparent 60%),
+    var(--color-ink-950);
+}
+
+.text-gradient {
+  background: linear-gradient(90deg, #a78bfa, #f472b6 60%, #fb923c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-fuchsia-500/20 transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:brightness-100;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-zinc-200 transition hover:bg-white/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none transition focus:border-violet-400/60 focus:bg-white/[0.07] focus:ring-4 focus:ring-violet-500/15;
+  }
+
+  .card {
+    @apply rounded-2xl border border-white/[0.08] bg-ink-900/80 backdrop-blur;
+  }
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.12) transparent;
+}
+
+@keyframes float-up {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  10% { transform: translateY(-10px) scale(1.15); opacity: 1; }
+  100% { transform: translateY(-260px) scale(1); opacity: 0; }
+}
+.animate-float-up {
+  animation: float-up 3s ease-out forwards;
+}
+
+@keyframes pop-in {
+  from { transform: translateY(6px) scale(0.97); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.animate-pop-in {
+  animation: pop-in 0.18s ease-out;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out;
+}
