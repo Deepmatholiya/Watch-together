@@ -1,4 +1,4 @@
-const ID_KEY = 'wt:userId';
+const TOKEN_KEY = 'wt:token';
 const NAME_KEY = 'wt:name';
 
 function read(key: string, store: 'local' | 'session' = 'local'): string | null {
@@ -16,18 +16,23 @@ function write(key: string, value: string, store: 'local' | 'session' = 'local')
   }
 }
 
-let memoryId: string | null = null;
+let memoryToken: string | null = null;
 
 /**
- * A per-tab id (sessionStorage survives a refresh, so you keep your place and host role),
+ * A per-tab secret that proves who you are to the server (never shown to other people).
+ * sessionStorage survives a refresh, so you keep your place and host role,
  * while two tabs count as two people — handy for testing on one machine.
  */
-export function getUserId(): string {
-  const stored = read(ID_KEY, 'session');
+export function getUserToken(): string {
+  const stored = read(TOKEN_KEY, 'session');
   if (stored) return stored;
-  memoryId ??= crypto.randomUUID();
-  write(ID_KEY, memoryId, 'session');
-  return memoryId;
+  if (!memoryToken) {
+    // Not crypto.randomUUID(): that is missing on plain http, e.g. a phone opening the dev server by IP.
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    memoryToken = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  write(TOKEN_KEY, memoryToken, 'session');
+  return memoryToken;
 }
 
 export const getSavedName = () => read(NAME_KEY) ?? '';

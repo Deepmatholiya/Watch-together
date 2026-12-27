@@ -24,8 +24,8 @@ export class Room {
     this.hostId = null;
     /** @type {Map<string, {id:string,name:string,color:string,sockets:Set<string>,joinedAt:number,grants:{playback:boolean,media:boolean}}>} */
     this.users = new Map();
-    // By default everybody can control everything; the host can restrict it.
-    this.permissions = { playback: 'everyone', media: 'everyone' };
+    // Nobody but the host has control until the host grants it (or opens it up to everyone).
+    this.permissions = { playback: 'custom', media: 'custom' };
     this.media = null;
     this.playback = { isPlaying: false, position: 0, rate: 1, updatedAt: Date.now(), seq: 0 };
     this.messages = [];

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import type { Capability, ChatMessage, Media, MediaInput, PermMode, Playback, PlayerActionType, RoomMeta, Snapshot } from '../types';
 import { syncClock } from './clock';
-import { getUserId } from './identity';
+import { getUserToken } from './identity';
 import { createSocket } from './socket';
 import { toast } from './toast';
 
@@ -11,6 +11,8 @@ export type RoomStatus = 'connecting' | 'joined' | 'reconnecting' | 'error' | 'k
 interface State {
   status: RoomStatus;
   error: string | null;
+  /** Our public id in this room, given by the server. */
+  userId: string;
   meta: RoomMeta | null;
   media: Media | null;
   playback: Playback;
@@ -19,16 +21,16 @@ interface State {
 
 type ActionT =
   | { type: 'status'; status: RoomStatus; error?: string }
-  | { type: 'snapshot'; snapshot: Snapshot }
+  | { type: 'snapshot'; userId: string; snapshot: Snapshot }
   | { type: 'meta'; meta: RoomMeta }
   | { type: 'playback'; playback: Playback }
   | { type: 'media'; media: Media | null; playback: Playback }
-  | { type: 'mediaMeta'; setAt: number; title: string }
   | { type: 'message'; message: ChatMessage };
 
 const initial: State = {
   status: 'connecting',
   error: null,
+  userId: '',
   meta: null,
   media: null,
   playback: { isPlaying: false, position: 0, rate: 1, updatedAt: 0, seq: -1 },
@@ -40,15 +42,13 @@ function reducer(state: State, a: ActionT): State {
     case 'status':
       return { ...state, status: a.status, error: a.error ?? null };
     case 'snapshot':
-      return { ...state, status: 'joined', error: null, ...a.snapshot };
+      return { ...state, status: 'joined', error: null, userId: a.userId, ...a.snapshot };
     case 'meta':
       return { ...state, meta: a.meta };
     case 'playback':
       return a.playback.seq < state.playback.seq ? state : { ...state, playback: a.playback };
     case 'media':
       return { ...state, media: a.media, playback: a.playback };
-    case 'mediaMeta':
-      return state.media && state.media.setAt === a.setAt ? { ...state, media: { ...state.media, title: a.title } } : state;
     case 'message':
       return { ...state, messages: [...state.messages.slice(-199), a.message] };
   }
@@ -76,21 +76,22 @@ export function useRoom(roomId: string, name: string) {
   nameRef.current = name;
   const metaRef = useRef<RoomMeta | null>(null);
   metaRef.current = state.meta;
-  const userId = getUserId();
+  const userIdRef = useRef('');
+  userIdRef.current = state.userId;
 
   useEffect(() => {
     const socket = createSocket();
     socketRef.current = socket;
     let alive = true;
-    const nameOf = (id: string) => (id === userId ? 'You' : (metaRef.current?.users.find((u) => u.id === id)?.name ?? 'Someone'));
+    const nameOf = (id: string) => (id === userIdRef.current ? 'You' : (metaRef.current?.users.find((u) => u.id === id)?.name ?? 'Someone'));
 
     const join = async () => {
       await syncClock(socket);
       if (!alive) return;
       try {
-        const res = await socket.timeout(8000).emitWithAck('room:join', { roomId, userId, name: nameRef.current });
+        const res = await socket.timeout(8000).emitWithAck('room:join', { roomId, token: getUserToken(), name: nameRef.current });
         if (!alive) return;
-        if (res?.ok) dispatch({ type: 'snapshot', snapshot: res.snapshot });
+        if (res?.ok) dispatch({ type: 'snapshot', userId: res.you, snapshot: res.snapshot });
         else dispatch({ type: 'status', status: 'error', error: res?.error ?? 'Could not join the room.' });
       } catch {
         if (alive) dispatch({ type: 'status', status: 'error', error: 'The server did not respond. Is it running?' });
@@ -109,7 +110,6 @@ export function useRoom(roomId: string, name: string) {
     socket.on('media:changed', (p: { media: Media; playback: Playback; by: string }) => {
       dispatch({ type: 'media', media: p.media, playback: p.playback });
     });
-    socket.on('media:meta', (p: { setAt: number; title: string }) => dispatch({ type: 'mediaMeta', ...p }));
     socket.on('chat:message', (message: ChatMessage) => dispatch({ type: 'message', message }));
     socket.on('reaction', (p: { emoji: string; userId: string }) => {
       const r: Reaction = { id: fxId++, emoji: p.emoji, x: 10 + Math.random() * 80, name: nameOf(p.userId) };
@@ -132,7 +132,7 @@ export function useRoom(roomId: string, name: string) {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [roomId, userId]);
+  }, [roomId]);
 
   useEffect(() => {
     if (!activity) return;
@@ -149,7 +149,17 @@ export function useRoom(roomId: string, name: string) {
     pause: (position: number) => emit('player:action', { type: 'pause', position }),
     seek: (position: number) => emit('player:action', { type: 'seek', position }),
     rate: (rate: number) => emit('player:action', { type: 'rate', rate }),
-    setMedia: (media: MediaInput) => emit('media:set', media),
+    /** Resolves to an error message, or null when the room accepted the video. */
+    setMedia: async (media: MediaInput): Promise<string | null> => {
+      const socket = socketRef.current;
+      if (!socket?.connected) return 'You are offline right now. Try again once you are reconnected.';
+      try {
+        const res = await socket.timeout(10_000).emitWithAck('media:set', media);
+        return res?.ok ? null : (res?.error ?? 'Something went wrong. Please try again.');
+      } catch {
+        return 'The server took too long to answer. Please try again.';
+      }
+    },
     sendChat: (text: string) => emit('chat:send', { text }),
     react: (emoji: string) => emit('reaction', { emoji }),
     rename: (newName: string) => emit('user:rename', { name: newName }),
@@ -159,7 +169,7 @@ export function useRoom(roomId: string, name: string) {
     kick: (targetId: string) => emit('user:kick', { userId: targetId }),
   };
 
-  return { ...state, userId, reactions, activity, actions };
+  return { ...state, reactions, activity, actions };
 }
 
 export type RoomActions = ReturnType<typeof useRoom>['actions'];

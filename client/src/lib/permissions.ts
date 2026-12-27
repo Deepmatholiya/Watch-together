@@ -11,9 +11,3 @@ export function can(meta: RoomMeta | null, userId: string, cap: Capability): boo
   if (mode === 'custom') return Boolean(user.grants[cap]);
   return false;
 }
-
-export const MODE_LABEL = {
-  everyone: 'Everyone',
-  host: 'Host only',
-  custom: 'Selected people',
-} as const;

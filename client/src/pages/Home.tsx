@@ -11,7 +11,7 @@ const FEATURES = [
   { icon: Link2, title: 'Video links', text: 'Direct .mp4, .webm or .m3u8' },
   { icon: FileVideo, title: 'Local files', text: 'Everyone plays their own copy' },
   { icon: Users, title: 'Shared remote', text: 'Play, pause and seek together' },
-  { icon: ShieldCheck, title: 'Permissions', text: 'Decide who holds the remote' },
+  { icon: ShieldCheck, title: 'Permissions', text: 'The host decides who has control' },
   { icon: MessageCircle, title: 'Live chat', text: 'Chat and react while you watch' },
 ];
 
@@ -52,7 +52,7 @@ export function Home() {
         </span>
       </header>
 
-      <main className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-6 pb-16 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:pt-16">
+      <main className="mx-auto grid max-w-6xl items-center gap-8 px-4 pt-4 pb-16 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:gap-x-12 lg:pt-16">
         <section>
           <h1 className="text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-6xl">
             Miles apart.
@@ -60,22 +60,12 @@ export function Home() {
             <span className="text-gradient">Same moment.</span>
           </h1>
           <p className="mt-5 max-w-lg text-base text-zinc-400 sm:text-lg">
-            Watch YouTube, any video link or your own files with friends — perfectly in sync. Anyone in the room can play,
-            pause or skip, and it happens for everyone.
+            Watch YouTube, any video link or your own files with friends — perfectly in sync. When the
+            host presses play, pause or skip, it happens for everyone.
           </p>
-
-          <div className="mt-8 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, text }) => (
-              <div key={title} className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
-                <Icon className="size-4.5 text-violet-300" />
-                <div className="mt-2 text-sm font-semibold">{title}</div>
-                <div className="text-xs text-zinc-500">{text}</div>
-              </div>
-            ))}
-          </div>
         </section>
 
-        <section className="card p-6 shadow-2xl shadow-black/40 sm:p-8">
+        <section className="card p-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 shadow-2xl shadow-black/40 sm:p-8">
           <h2 className="text-xl font-bold">Start watching</h2>
           <p className="mt-1 text-sm text-zinc-400">Create a room and send the link to your friends.</p>
 
@@ -90,7 +80,7 @@ export function Home() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && create()}
-            autoFocus={!name}
+            autoFocus={!name && window.matchMedia('(pointer: fine)').matches}
           />
 
           <button onClick={create} className="btn-primary mt-4 w-full py-3 text-base">
@@ -112,6 +102,17 @@ export function Home() {
               Join
             </button>
           </form>
+        </section>
+        <section className="lg:col-start-1">
+          <div className="grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
+                <Icon className="size-4.5 text-violet-300" />
+                <div className="mt-2 text-sm font-semibold">{title}</div>
+                <div className="text-xs text-zinc-500">{text}</div>
+              </div>
+            ))}
+          </div>
         </section>
       </main>
     </div>

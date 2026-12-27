@@ -40,8 +40,15 @@ const YT_ERRORS: Record<number, string> = {
   150: "The owner of this video doesn't allow it to be played on other websites.",
 };
 
-function makeAdapter(p: any): PlayerAdapter {
-  const state = () => p.getPlayerState?.() ?? -1;
+/**
+ * `isAlive` guards every command: when the room switches video, the sync engine can still hold this
+ * adapter for a moment after the player is destroyed, and YouTube's API throws if you call it then.
+ */
+function makeAdapter(p: any, isAlive: () => boolean): PlayerAdapter {
+  const state = () => (isAlive() ? (p.getPlayerState?.() ?? -1) : -1);
+  const run = (command: () => void) => {
+    if (isAlive()) command();
+  };
   return {
     kind: 'youtube',
     fineRate: false,
@@ -49,15 +56,15 @@ function makeAdapter(p: any): PlayerAdapter {
     getDuration: () => p.getDuration?.() || 0,
     isPaused: () => state() !== 1 && state() !== 3, // 1 = playing, 3 = buffering
     isBuffering: () => state() === 3,
-    play: async () => p.playVideo(),
-    pause: () => p.pauseVideo(),
-    seek: (t) => p.seekTo(t, true),
+    play: async () => run(() => p.playVideo()),
+    pause: () => run(() => p.pauseVideo()),
+    seek: (t) => run(() => p.seekTo(t, true)),
     getRate: () => p.getPlaybackRate?.() ?? 1,
-    setRate: (r) => p.setPlaybackRate(r),
+    setRate: (r) => run(() => p.setPlaybackRate(r)),
     getVolume: () => p.getVolume?.() ?? 100,
-    setVolume: (v) => p.setVolume(v),
+    setVolume: (v) => run(() => p.setVolume(v)),
     isMuted: () => p.isMuted?.() ?? false,
-    setMuted: (m) => (m ? p.mute() : p.unMute()),
+    setMuted: (m) => run(() => (m ? p.mute() : p.unMute())),
   };
 }
 
@@ -97,7 +104,7 @@ export function YouTubePlayer({ videoId, onReady, onError }: Props) {
             origin: window.location.origin,
           },
           events: {
-            onReady: () => !destroyed && callbacks.current.onReady(makeAdapter(player)),
+            onReady: () => !destroyed && callbacks.current.onReady(makeAdapter(player, () => !destroyed)),
             onError: (e: { data: number }) =>
               callbacks.current.onError(YT_ERRORS[e.data] ?? 'YouTube could not play this video.'),
           },

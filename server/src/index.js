@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,17 +70,30 @@ function sanitizeMedia(m) {
   return null;
 }
 
-async function fetchYouTubeTitle(videoId) {
+/**
+ * User ids are visible to everyone in the room, so they must not double as proof of identity.
+ * Each client keeps a secret token and the server derives the public id from it.
+ */
+const publicId = (token) => createHash('sha256').update(token).digest('hex').slice(0, 24);
+
+/** Looks a video up on YouTube. `error` is only set when YouTube clearly says it can't be played here. */
+async function lookupYouTube(videoId) {
   try {
     const res = await fetch(
       `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`,
       { signal: AbortSignal.timeout(4000) },
     );
-    if (!res.ok) return null;
+    if (res.status === 400 || res.status === 404) {
+      return { error: "We couldn't find that YouTube video. Check the link, or it may have been deleted." };
+    }
+    if (res.status === 401) {
+      return { error: "That YouTube video is private, or its owner doesn't allow it on other websites." };
+    }
+    if (!res.ok) return {}; // YouTube is rate limiting or down: let the player try
     const data = await res.json();
-    return typeof data.title === 'string' ? data.title.slice(0, 200) : null;
+    return { title: typeof data.title === 'string' ? data.title.slice(0, 200) : undefined };
   } catch {
-    return null;
+    return {};
   }
 }
 
@@ -108,12 +122,13 @@ io.on('connection', (socket) => {
   socket.on('room:join', (payload, cb) => {
     if (typeof cb !== 'function') return;
     const roomId = String(payload?.roomId ?? '').toLowerCase();
-    const uid = typeof payload?.userId === 'string' ? payload.userId.slice(0, 64) : '';
+    const token = typeof payload?.token === 'string' ? payload.token.slice(0, 64) : '';
     const name = cleanName(payload?.name);
     if (!ROOM_ID_RE.test(roomId)) return cb({ ok: false, error: 'That room code is not valid.' });
-    if (!uid) return cb({ ok: false, error: 'Missing user id.' });
+    if (token.length < 16) return cb({ ok: false, error: 'Please refresh the page and try again.' });
     if (!name) return cb({ ok: false, error: 'Please enter a name.' });
 
+    const uid = publicId(token);
     if (room) leaveCurrent(); // switching rooms on the same socket
     const target = store.getOrCreate(roomId);
     if (target.banned.has(uid)) return cb({ ok: false, error: 'You were removed from this room by the host.' });
@@ -122,7 +137,7 @@ io.on('connection', (socket) => {
     userId = uid;
     const { isNew } = room.connect(uid, name, socket.id);
     socket.join(room.id);
-    cb({ ok: true, snapshot: room.snapshot(), serverTime: Date.now() });
+    cb({ ok: true, you: uid, snapshot: room.snapshot() });
     if (isNew) say(`${name} joined the room`);
     broadcastMeta();
   });
@@ -161,15 +176,26 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('player:state', { playback: { ...pb }, by: userId, action: a.type });
   });
 
-  socket.on('media:set', async (m) => {
-    if (!room) return;
-    if (!room.can(userId, 'media')) return toast("You don't have permission to change the video.");
+  // Replies { ok } or { ok: false, error } so the person who added the video sees what went wrong.
+  // The room's current video is left alone unless the new one is accepted.
+  socket.on('media:set', async (m, cb) => {
+    const reply = typeof cb === 'function' ? cb : () => {};
+    const noAccess = { ok: false, error: "You don't have permission to change the video." };
+    if (!room) return reply({ ok: false, error: 'You are not connected to the room. Try again in a moment.' });
+    if (!room.can(userId, 'media')) return reply(noAccess);
     const media = sanitizeMedia(m);
-    if (!media) return toast("That video source isn't supported.");
-    media.setBy = nameOf(userId);
-    media.setAt = Date.now();
+    if (!media) return reply({ ok: false, error: "That video link isn't supported." });
 
     const r = room;
+    if (media.type === 'youtube') {
+      const info = await lookupYouTube(media.videoId);
+      if (info.error) return reply({ ok: false, error: info.error });
+      if (info.title) media.title = info.title;
+      // The lookup takes a moment: they may have left or lost access meanwhile.
+      if (room !== r || !r.can(userId, 'media')) return reply(noAccess);
+    }
+    media.setBy = nameOf(userId);
+    media.setAt = Date.now();
     r.media = media;
     // Local files start paused (everyone has to pick their copy first). Links start shortly after loading.
     const autoStart = media.type !== 'file';
@@ -183,14 +209,7 @@ io.on('connection', (socket) => {
     io.to(r.id).emit('media:changed', { media, playback: { ...r.playback }, by: userId });
     const label = media.type === 'youtube' ? 'a YouTube video' : media.type === 'file' ? `the local file "${media.name}"` : 'a video link';
     say(`${media.setBy} started ${label}`);
-
-    if (media.type === 'youtube') {
-      const title = await fetchYouTubeTitle(media.videoId);
-      if (title && r.media === media) {
-        media.title = title;
-        io.to(r.id).emit('media:meta', { setAt: media.setAt, title });
-      }
-    }
+    reply({ ok: true });
   });
 
   socket.on('chat:send', (p) => {

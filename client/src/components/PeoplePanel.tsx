@@ -22,9 +22,11 @@ export function PeoplePanel({ meta, userId, actions, onOpenPermissions }: Props)
         <span className="text-xs text-zinc-500">
           {online} online · {meta.users.length} in room
         </span>
-        <button onClick={onOpenPermissions} className="flex items-center gap-1 text-xs font-medium text-violet-300 hover:text-violet-200">
-          <ShieldCheck className="size-3.5" /> Permissions
-        </button>
+        {isHost && (
+          <button onClick={onOpenPermissions} className="flex items-center gap-1 py-1 text-xs font-medium text-violet-300 hover:text-violet-200">
+            <ShieldCheck className="size-3.5" /> Permissions
+          </button>
+        )}
       </div>
       <ul className="space-y-1">
         {meta.users.map((u) => (
@@ -56,14 +58,15 @@ function PersonRow({ user, meta, me, isHost, actions }: { user: User; meta: Room
           )}
         </div>
         <div className="mt-0.5 flex gap-1.5">
-          <Badge on={canPlay} icon={<Play className="size-2.5" />} label="Controls" />
-          <Badge on={canMedia} icon={<Clapperboard className="size-2.5" />} label="Change video" />
+          {canPlay && <Badge icon={<Play className="size-2.5" />} label="Controls" />}
+          {canMedia && <Badge icon={<Clapperboard className="size-2.5" />} label="Change video" />}
+          {!canPlay && !canMedia && <span className="text-[11px] text-zinc-500">Watching</span>}
         </div>
       </div>
 
       {showMenu && (
         <div className="relative">
-          <button onClick={() => setMenu((m) => !m)} className="grid size-8 place-items-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white" aria-label="Manage person">
+          <button onClick={() => setMenu((m) => !m)} className="grid size-10 place-items-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white sm:size-8" aria-label={`Manage ${user.name}`}>
             <MoreVertical className="size-4" />
           </button>
           {menu && (
@@ -113,11 +116,9 @@ function PersonRow({ user, meta, me, isHost, actions }: { user: User; meta: Room
   );
 }
 
-function Badge({ on, icon, label }: { on: boolean; icon: ReactNode; label: string }) {
+function Badge({ icon, label }: { icon: ReactNode; label: string }) {
   return (
-    <span
-      className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium ${on ? 'bg-emerald-400/10 text-emerald-300' : 'bg-white/5 text-zinc-500 line-through'}`}
-    >
+    <span className="flex items-center gap-1 rounded-md bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
       {icon} {label}
     </span>
   );

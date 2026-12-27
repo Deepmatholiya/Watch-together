@@ -1,7 +1,7 @@
 # WatchTogether 🎬
 
 Watch YouTube videos, direct video links or local files with friends, perfectly in sync.
-Anyone in the room can play, pause, seek and change speed (or only the people the host allows), and it happens for everyone.
+The host (and anyone the host gives access to) can play, pause, seek and change speed, and it happens for everyone.
 
 **Phase 1 features**
 
@@ -10,7 +10,9 @@ Anyone in the room can play, pause, seek and change speed (or only the people th
 - **Direct video links**: `.mp4`, `.webm`, `.m3u8` (HLS)
 - **Local files**: everyone picks their own copy; nothing is uploaded
 - Synced play / pause / seek / ±10s / playback speed, with automatic drift correction
-- **Permissions** (host): for *playback* and for *changing the video* separately: Everyone / Host only / Selected people (per-person toggles)
+- **Host-granted permissions**: only the host has control at first, and grants *playback* and *changing the video* separately, per person or to everyone. People without access don't see those controls.
+- **Link checks**: a video link is tested before the room switches to it, so a bad link shows a clear message and never interrupts what's playing
+- **Mobile layout**: touch controls, native share sheet for invites, and a fullscreen fallback for iPhone
 - Host tools: make someone else host, remove someone
 - Live chat, emoji reactions floating over the video, "Sam paused" activity labels
 - Keyboard shortcuts: `Space`/`K` play-pause · `←`/`→` 5s · `M` mute · `F` fullscreen
@@ -63,6 +65,7 @@ The server never touches video. It only stores a tiny state per room:
 - Users control playback only through **our own controls**, never the player's built-in UI, so remote changes never echo back as new actions.
 - New videos are scheduled to start 1.5 s after being chosen, so everyone has time to load.
 - The server checks permissions on every action; the UI just mirrors them.
+- Each browser tab keeps a secret token. The server derives the public user id from it (a hash), so seeing someone's id doesn't let you pose as them.
 
 ## Deploy for free
 

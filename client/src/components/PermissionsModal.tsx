@@ -7,7 +7,6 @@ import { Toggle } from './PeoplePanel';
 
 interface Props {
   meta: RoomMeta;
-  userId: string;
   actions: RoomActions;
   onClose: () => void;
 }
@@ -23,9 +22,8 @@ const MODES: { mode: PermMode; label: string; icon: typeof Globe }[] = [
   { mode: 'custom', label: 'Selected', icon: UserCheck },
 ];
 
-export function PermissionsModal({ meta, userId, actions, onClose }: Props) {
-  const isHost = meta.hostId === userId;
-  const host = meta.users.find((u) => u.id === meta.hostId);
+/** Only rendered for the host. */
+export function PermissionsModal({ meta, actions, onClose }: Props) {
   const others = meta.users.filter((u) => u.id !== meta.hostId);
 
   useEffect(() => {
@@ -37,7 +35,7 @@ export function PermissionsModal({ meta, userId, actions, onClose }: Props) {
   return (
     <div className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
       <div
-        className="animate-pop-in scroll-thin max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-white/10 bg-ink-900 shadow-2xl sm:rounded-2xl"
+        className="animate-pop-in scroll-thin max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-white/10 bg-ink-900 shadow-2xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Room permissions"
@@ -49,12 +47,10 @@ export function PermissionsModal({ meta, userId, actions, onClose }: Props) {
             </span>
             <div>
               <h2 className="font-semibold">Room permissions</h2>
-              <p className="text-xs text-zinc-500">
-                {isHost ? 'You’re the host — decide who holds the remote.' : `Only the host (${host?.name ?? '—'}) can change these.`}
-              </p>
+              <p className="text-xs text-zinc-500">People without access won’t see these controls.</p>
             </div>
           </div>
-          <button onClick={onClose} className="grid size-8 place-items-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white" aria-label="Close">
+          <button onClick={onClose} className="grid size-10 place-items-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white" aria-label="Close">
             <X className="size-4" />
           </button>
         </div>
@@ -76,13 +72,12 @@ export function PermissionsModal({ meta, userId, actions, onClose }: Props) {
                   {MODES.map(({ mode: m, label, icon: MIcon }) => (
                     <button
                       key={m}
-                      disabled={!isHost}
                       onClick={() => actions.setPermMode(cap, m)}
-                      className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition disabled:cursor-not-allowed ${
+                      className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-medium whitespace-nowrap transition ${
                         mode === m ? 'bg-gradient-to-r from-violet-500/90 to-fuchsia-500/90 text-white shadow' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'
                       }`}
                     >
-                      <MIcon className="size-3.5" /> {label}
+                      <MIcon className="hidden size-3.5 sm:block" /> {label}
                     </button>
                   ))}
                 </div>
@@ -94,7 +89,7 @@ export function PermissionsModal({ meta, userId, actions, onClose }: Props) {
                       <div key={u.id} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.03]">
                         <Avatar name={u.name} color={u.color} size="sm" online={u.online} />
                         <span className="flex-1 truncate text-sm">{u.name}</span>
-                        <Toggle checked={u.grants[cap]} disabled={!isHost} onChange={(v) => actions.setGrant(u.id, cap, v)} />
+                        <Toggle checked={u.grants[cap]} onChange={(v) => actions.setGrant(u.id, cap, v)} />
                       </div>
                     ))}
                   </div>
